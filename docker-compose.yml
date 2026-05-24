@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16
+    container_name: teamfinder_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-team_finder}
+      POSTGRES_USER: ${POSTGRES_USER:-team_finder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-team_finder}
+    ports:
+      - "${POSTGRES_PORT:-5436}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build: .
+    container_name: teamfinder_web
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py seed_demo_data &&
+             python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-unsafe-development-key}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0}
+      TASK_VERSION: ${TASK_VERSION:-2}
+      POSTGRES_DB: ${POSTGRES_DB:-team_finder}
+      POSTGRES_USER: ${POSTGRES_USER:-team_finder}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-team_finder}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  media_data:
